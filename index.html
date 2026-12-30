@@ -1,7 +1,19 @@
 <!DOCTYPE html>
 <html>
-<body style = "margin:0; background:#000">
-    <canvas id = "game" width="800" height = "600"></canvas>
-    <script src="sim.js"></script>
-</body> 
+<body style="margin:0; background:#000; color:#fff; font-family:monospace">
+  <div id="panel" style="position:absolute; left:450px; top:20px; background:#222; padding:15px; line-height:2.2">
+    Mission:
+    <select id="mission">
+      <option value="0">1. Reach space (100 km)</option>
+      <option value="1">2. Reach orbit</option>
+      <option value="2">3. Orbit with 15 t payload</option>
+    </select><br>
+    Stage 1 engines (6-10): <input id="engines" type="number" value="8" min="6" max="10"><br>
+    Stage 1 fuel, t (200-450): <input id="fuel1" type="number" value="400" min="200" max="450"><br>
+    Stage 2 fuel, t (50-120): <input id="fuel2" type="number" value="100" min="50" max="120"><br>
+    <button id="launch">LAUNCH</button>
+  </div>
+  <canvas id="game" width="800" height="600"></canvas>
+  <script src="sim.js"></script>
+</body>
 </html>
