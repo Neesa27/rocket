@@ -5,7 +5,9 @@ const MU = 3.986e14, R = 6371000;
 const SCALE = 120 / R;          // zoomed out to fit the orbit
 const dt = 0.05;
 const CD = 0.5, AREA = 10.5;
-const PAYLOAD = 10000;
+let PAYLOAD = 10000;
+let launched = false, mapView = false, won = false;
+let mission = 0;
 
 const STAGES = [
   { dry: 25000, fuel: 400000, thrust: 7600000, isp: 300 },
@@ -70,6 +72,65 @@ document.addEventListener("keydown", (e) => {
   if (e.key === " ") paused = !paused;
 });
 
+function read(id) {
+  const box = document.getElementById(id);
+  return Math.min(Number(box.max), Math.max(Number(box.min), Number(box.value)));
+}
+
+document.getElementById("launch").onclick = () => {
+  mission = Number(document.getElementById("mission").value);
+  const n = Math.round(read("engines"));
+  const f1 = read("fuel1") * 1000, f2 = read("fuel2") * 1000;
+  STAGES[0] = { fuel: f1, dry: 5000 + 0.03 * f1 + 1000 * n, thrust: 950000 * n, isp: 300 };
+  STAGES[1] = { fuel: f2, dry: 1000 + 0.03 * f2, thrust: 930000, isp: 345 };
+  if (mission === 2) PAYLOAD = 15000;
+  document.getElementById("panel").style.display = "none";
+  launched = true;
+};
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "c") mapView = !mapView;
+  if (e.key === "r") location.reload();
+});
+
+function drawWorld() {
+  const alt = Math.hypot(x, y) - R;
+  const follow = !mapView && alt < 600000;
+  const s = follow ? 300 / Math.max(20000, alt * 3) : SCALE;
+  const camX = follow ? x : 0, camY = follow ? y : 0;
+  const sx = (wx) => 400 + (wx - camX) * s;
+  const sy = (wy) => 300 - (wy - camY) * s;
+
+  circle(sx(0), sy(0), R * s, "#2b6cb0");
+  for (const p of trail) circle(sx(p.x), sy(p.y), 1, "#888");
+
+  // Rocket points the way it is thrusting
+  const up = Math.atan2(x, y);
+  ctx.save();
+  ctx.translate(sx(x), sy(y));
+  ctx.rotate(up + tilt * Math.PI / 180);
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(0, -12);
+  ctx.lineTo(5, 8);
+  ctx.lineTo(-5, 8);
+  ctx.fill();
+  if (launched && STAGES[stage].fuel > 0) circle(0, 12, 4, "#f97316");
+  ctx.restore();
+}
+
+function checkMission() {
+  const alt = Math.hypot(x, y) - R;
+  if (mission === 0 && alt > 100000) won = true;
+  if (mission > 0 && orbit().status === "ORBIT!") won = true;
+  ctx.fillStyle = "#4ade80";
+  ctx.font = "bold 24px monospace";
+  if (won) ctx.fillText("MISSION COMPLETE!", 280, 50);
+  ctx.font = "14px monospace";
+  ctx.fillStyle = "#fff";
+  ctx.fillText("Arrows: tilt  Space: pause  C: camera  R: restart", 10, 590);
+}
+
 function circle(px, py, radius, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -97,9 +158,7 @@ function orbit() {
 
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  circle(400, 300, R * SCALE, "#2b6cb0");
-  for (const p of trail) circle(p.x, p.y, 1, "#888");
-  circle(400 + x * SCALE, 300 - y * SCALE, 4, "#fff");
+  drawWorld();
 
   const r = Math.hypot(x, y);
   const lines = [
@@ -121,6 +180,8 @@ function draw() {
   ctx.fillStyle = o.status === "ORBIT!" ? "#4ade80" : "#fbbf24";
   ctx.font = "bold 20px monospace";
   ctx.fillText(o.status, 10, 210);
+
+  checkMission();
 }
 
 function loop() {
@@ -128,9 +189,9 @@ function loop() {
   const engineOff = stage === 1 && STAGES[1].fuel <= 0;
   const steps = engineOff ? 200 : 2;
   for (let i = 0; i < steps; i++) {
-    if (!paused && Math.hypot(x, y) >= R) step();
+    if (launched && !paused && Math.hypot(x, y) >= R) step();
   }
-  trail.push({ x: 400 + x * SCALE, y: 300 - y * SCALE });
+  if (launched && !paused) trail.push({ x: x, y: y });
   if (trail.length > 2000) trail.shift();
   draw();
   requestAnimationFrame(loop);
